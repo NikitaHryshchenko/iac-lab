@@ -1,0 +1,19 @@
+---
+- name: Install node exporter
+  ansible.builtin.apt:
+    name: prometheus-node-exporter
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Configure node exporter
+  ansible.builtin.template:
+    src: node-exporter.j2
+    dest: /etc/default/prometheus-node-exporter
+    mode: "0644"
+  notify: Restart node exporter
+
+- name: Start and enable node exporter
+  ansible.builtin.service:
+    name: prometheus-node-exporter
+    state: started
+    enabled: true
