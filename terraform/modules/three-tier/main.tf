@@ -129,7 +129,3 @@ resource "docker_container" "web" {
 
   depends_on = [docker_container.api]
 }
-# --- Imported: created manually with docker CLI ---
-resource "docker_volume" "manual" {
-  name = "tf-manual-volume"
-}

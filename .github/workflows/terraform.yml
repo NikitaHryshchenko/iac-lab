@@ -1,0 +1,67 @@
+name: terraform
+
+on:
+  pull_request:
+    paths: ["terraform/**", ".tflint.hcl", ".github/workflows/terraform.yml"]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "~1.17"
+      - uses: terraform-linters/setup-tflint@v6
+      - run: terraform fmt -check -recursive terraform
+      - run: tflint --recursive --config="$GITHUB_WORKSPACE/.tflint.hcl"
+
+  plan:
+    needs: lint
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        env: [dev, staging, prod]
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: terraform_state
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
+          --health-interval 5s
+          --health-retries 10
+    env:
+      PG_CONN_STR: postgres://postgres:ci-only@127.0.0.1:5432/terraform_state?sslmode=disable
+      TF_VAR_docker_host: unix:///var/run/docker.sock
+    defaults:
+      run:
+        working-directory: terraform/envs/${{ matrix.env }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "~1.17"
+          terraform_wrapper: false
+      - run: echo "TF_VAR_db_password=$(openssl rand -hex 16)" >> "$GITHUB_ENV"
+      - run: terraform init -input=false -lockfile=readonly
+      - run: terraform validate
+      - run: terraform plan -input=false -no-color -out=tfplan
+      - name: Publish plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "### Plan: ${{ matrix.env }}"
+            echo '```'
+            terraform show -no-color tfplan | head -c 60000
+            echo '```'
+          } > plan.md
+          cat plan.md >> "$GITHUB_STEP_SUMMARY"
+          gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body-file plan.md
