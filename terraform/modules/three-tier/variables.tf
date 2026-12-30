@@ -1,8 +1,3 @@
-variable "docker_host" {
-  description = "Docker API address (default: Docker Desktop on Windows)"
-  type        = string
-  default     = "npipe:////.//pipe//docker_engine"
-}
 
 variable "environment" {
   description = "Environment name"

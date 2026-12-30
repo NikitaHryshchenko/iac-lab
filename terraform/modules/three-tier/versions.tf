@@ -7,11 +7,4 @@ terraform {
       version = "4.6.0"
     }
   }
-
-  # адреса бази береться зі змінної PG_CONN_STR
-  backend "pg" {}
-}
-
-provider "docker" {
-  host = var.docker_host
 }
